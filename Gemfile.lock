@@ -662,7 +662,7 @@ DEPENDENCIES
   importmap-rails
   inline_svg
   jbuilder
-  jwt (~> 3.2)
+  jwt (~> 3.3)
   kamal
   lz_string
   marksmith
