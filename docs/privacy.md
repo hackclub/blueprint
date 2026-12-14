@@ -40,7 +40,7 @@ Errors:
 | 409 | `replayed` | The `jti` was already used |
 | 409 | `manual_review_required` | See below |
 | 503 | `jwks_unavailable` | The hub's keys can't be fetched (the hub retries) |
-| 503 | `storage_unavailable` | R2 or Gorse couldn't be reached during a real deletion (the hub retries) |
+| 503 | `storage_unavailable` | R2 or Airtable couldn't be reached during a real deletion (the hub retries) |
 | 500 | `internal_error` | Anything else (the hub retries) |
 
 Only the `request_id`, the action, and the outcome are logged. Tokens, emails, Slack IDs, and identity IDs never reach the logs or the response.
@@ -55,9 +55,9 @@ Only the `request_id`, the action, and the outcome are logged. Tokens, emails, S
 
 ## How a run works
 
-The dry run and the real run share one code path. `PrivacyDeletion` does the whole deletion inside a transaction, counting rows as it goes. On a dry run (and on every export) it then rolls back. On a real run it deletes the external copies (R2 files, Gorse entries, Airtable guild signups) before committing. If R2 or Gorse can't be reached the transaction rolls back and returns `503`, so the retry still finds the person. Airtable delete failures are logged by `AirtableSync.delete_record!` and don't block the deletion.
+The dry run and the real run share one code path. `PrivacyDeletion` does the whole deletion inside a transaction, counting rows as it goes. On a dry run (and on every export) it then rolls back. On a real run it deletes the external copies (R2 files and Airtable guild signups) before committing. If R2 or Airtable can't be reached the transaction rolls back and returns `503`, so the retry still finds the person. Airtable delete failures are logged by `AirtableSync.delete_record!` and don't block the deletion.
 
-Rows are removed with `delete_all` and `update_all`, so model callbacks (Slack, Airtable, Gorse, emails) never fire during a dry run.
+Rows are removed with `delete_all` and `update_all`, so model callbacks (Slack, Airtable, emails) never fire during a dry run.
 
 ## What gets deleted
 
@@ -68,7 +68,7 @@ Rows are removed with `delete_all` and `update_all`, so model callbacks (Slack, 
 - **Email-keyed rows:** one-time passwords, email tracks, and allowed emails, matched against the token's emails and the account's email
 - **Audit rows:** paper_trail versions of their user, projects, session expiry, and allowed emails. `whodunnit` pointing at them is cleared
 - **Bookkeeping:** Flipper actor gates and Airtable sync rows for deleted records
-- **External copies:** the Gorse user and its project and journal items, and their Airtable guild signup records
+- **External copies:** the Airtable guild signup records
 
 Other people's numbers are fixed in the same transaction: `kudos_count` and `journal_entries_count` are recounted, `views_count` is decremented on projects they viewed, and their ID is removed from `journal_entries.views`. Review claims they held are released.
 

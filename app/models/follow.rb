@@ -26,8 +26,6 @@ class Follow < ApplicationRecord
   validates :user_id, uniqueness: { scope: :project_id, message: "already follows this project" }
   validate :cannot_follow_own_project
 
-  after_commit :sync_to_gorse, on: :create
-  after_commit :delete_from_gorse, on: :destroy
   after_commit :notify_project_owner, on: :create
 
   private
@@ -36,17 +34,6 @@ class Follow < ApplicationRecord
     return unless user_id == project.user_id
 
     errors.add(:user_id, "You cannot follow your own project")
-  end
-
-  def sync_to_gorse
-    GorseSyncFollowJob.perform_later(id)
-  end
-
-  def delete_from_gorse
-    GorseService.delete_feedback("follow", user_id, GorseService.project_item_id(project_id))
-  rescue => e
-    Rails.logger.error("Failed to delete follow #{id} from Gorse: #{e.message}")
-    Sentry.capture_exception(e)
   end
 
   def notify_project_owner

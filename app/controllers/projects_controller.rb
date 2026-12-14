@@ -34,73 +34,26 @@ class ProjectsController < ApplicationController
           @pagy, @journal_entries = pagy(scope, items: 20)
         end
       elsif params[:sort] == "you"
-        if current_user && Flipper.enabled?(:gorse_recommendations, current_user)
-          page = params[:page].present? ? params[:page].to_i : 1
-          entry_ids = GorseService.get_user_recommendation(current_user.id, page, 20, type: :entry)
-
-          # Redirect new users with no recommendations to top
-          if page == 1 && entry_ids.empty?
-            redirect_to explore_path(sort: "top", page: params[:page], type: params[:type]) and return
-          end
-
-          # Calculate count: if empty, we've reached the end
-          count = entry_ids.empty? ? (page - 1) * 20 : page * 20 + 1
-
-          # Create manual pagy object for navigation
-          @pagy = Pagy.new(count: count, page: page, items: 20, overflow: :last_page)
-
-          # Load entries maintaining Gorse order
-          if entry_ids.any?
-            order_clause = ApplicationRecord.sanitize_sql_array([ "array_position(ARRAY[?], journal_entries.id::int)", entry_ids.map(&:to_i) ])
-            scope = JournalEntry.where(id: entry_ids).includes(project: :user)
-            scope = scope.where("journal_entries.content ILIKE :q", q: "%#{search_query}%") if search_query.present?
-            @journal_entries = scope.order(Arel.sql(order_clause))
-          else
-            @journal_entries = []
-          end
-        else
-          all_entries = current_user.recommended_journal_entries if current_user.present?
-          if all_entries.nil? || all_entries.count < 5
-            redirect_to explore_path(sort: "top", page: params[:page], type: params[:type]) and return
-          end
-          entry_ids = all_entries.pluck(:id)
-          @pagy, paginated_ids = pagy_array(entry_ids, items: 20)
-          order_clause = ApplicationRecord.sanitize_sql_array([ "array_position(ARRAY[?], journal_entries.id::int)", paginated_ids.map(&:to_i) ])
-          scope = JournalEntry.where(id: paginated_ids).includes(project: :user)
-          scope = scope.where("journal_entries.content ILIKE :q", q: "%#{search_query}%") if search_query.present?
-          @journal_entries = scope.order(Arel.sql(order_clause))
+        all_entries = current_user.recommended_journal_entries if current_user.present?
+        if all_entries.nil? || all_entries.count < 5
+          redirect_to explore_path(sort: "top", page: params[:page], type: params[:type]) and return
         end
+        entry_ids = all_entries.pluck(:id)
+        @pagy, paginated_ids = pagy_array(entry_ids, items: 20)
+        order_clause = ApplicationRecord.sanitize_sql_array([ "array_position(ARRAY[?], journal_entries.id::int)", paginated_ids.map(&:to_i) ])
+        scope = JournalEntry.where(id: paginated_ids).includes(project: :user)
+        scope = scope.where("journal_entries.content ILIKE :q", q: "%#{search_query}%") if search_query.present?
+        @journal_entries = scope.order(Arel.sql(order_clause))
       elsif params[:sort] == "top"
-        if Flipper.enabled?(:gorse_journal_recommendations, current_user)
-          page = params[:page].present? ? params[:page].to_i : 1
-          entry_ids = GorseService.get_popular_items(page, 20, type: :entry)
-
-          # Calculate count: if empty, we've reached the end
-          count = entry_ids.empty? ? (page - 1) * 20 : page * 20 + 1
-
-          # Create manual pagy object for navigation
-          @pagy = Pagy.new(count: count, page: page, items: 20, overflow: :last_page)
-
-          # Load entries maintaining Gorse order
-          if entry_ids.any?
-            order_clause = ApplicationRecord.sanitize_sql_array([ "array_position(ARRAY[?], journal_entries.id::int)", entry_ids.map(&:to_i) ])
-            scope = JournalEntry.where(id: entry_ids).includes(project: :user)
-            scope = scope.where("journal_entries.content ILIKE :q", q: "%#{search_query}%") if search_query.present?
-            @journal_entries = scope.order(Arel.sql(order_clause))
-          else
-            @journal_entries = []
-          end
+        top_entries = StoredRecommendation.find_by(key: "top_journal_entries")&.data
+        if top_entries.present?
+          entry_ids = top_entries.map { |item| item["item_id"] }
+          order_clause = ApplicationRecord.sanitize_sql_array([ "array_position(ARRAY[?], journal_entries.id::int)", entry_ids.map(&:to_i) ])
+          all_entries = JournalEntry.where(id: entry_ids).includes(project: :user).where(projects: { is_deleted: false, unlisted: false }).references(:projects).order(Arel.sql(order_clause))
+          all_entries = all_entries.where("journal_entries.content ILIKE :q", q: "%#{search_query}%") if search_query.present?
+          @pagy, @journal_entries = pagy_array(all_entries.to_a, items: 20)
         else
-          top_entries = StoredRecommendation.find_by(key: "top_journal_entries")&.data
-          if top_entries.present?
-            entry_ids = top_entries.map { |item| item["item_id"] }
-            order_clause = ApplicationRecord.sanitize_sql_array([ "array_position(ARRAY[?], journal_entries.id::int)", entry_ids.map(&:to_i) ])
-            all_entries = JournalEntry.where(id: entry_ids).includes(project: :user).where(projects: { is_deleted: false, unlisted: false }).references(:projects).order(Arel.sql(order_clause))
-            all_entries = all_entries.where("journal_entries.content ILIKE :q", q: "%#{search_query}%") if search_query.present?
-            @pagy, @journal_entries = pagy_array(all_entries.to_a, items: 20)
-          else
-            redirect_to explore_path(sort: "new", type: "journals", page: params[:page]) and return
-          end
+          redirect_to explore_path(sort: "new", type: "journals", page: params[:page]) and return
         end
       else
         redirect_to explore_path and return
@@ -123,44 +76,17 @@ class ProjectsController < ApplicationController
           preload_project_metrics(@projects)
         end
       elsif params[:sort] == "you"
-        if current_user && Flipper.enabled?(:gorse_recommendations, current_user)
-          page = params[:page].present? ? params[:page].to_i : 1
-          project_ids = GorseService.get_user_recommendation(current_user.id, page, 24, type: :project)
-
-          # Redirect new users with no recommendations to top
-          if page == 1 && project_ids.empty?
-            redirect_to explore_path(sort: "top", page: params[:page], type: params[:type]) and return
-          end
-
-          # Calculate count: if empty, we've reached the end
-          count = project_ids.empty? ? (page - 1) * 24 : page * 24 + 1
-
-          # Create manual pagy object for navigation
-          @pagy = Pagy.new(count: count, page: page, items: 24, overflow: :last_page)
-
-          # Load projects maintaining Gorse order
-          if project_ids.any?
-            order_clause = ApplicationRecord.sanitize_sql_array([ "array_position(ARRAY[?], projects.id::int)", project_ids.map(&:to_i) ])
-            scope = Project.where(id: project_ids).listed.includes(:demo_picture_attachment).preload(:latest_journal_entry)
-            scope = scope.where("projects.title ILIKE :q OR projects.description ILIKE :q", q: "%#{search_query}%") if search_query.present?
-            @projects = scope.order(Arel.sql(order_clause))
-            preload_project_metrics(@projects)
-          else
-            @projects = []
-          end
-        else
-          all_projects = current_user.recommended_projects.where(is_deleted: false).listed if current_user.present?
-          if all_projects.nil? || all_projects.count < 5
-            redirect_to explore_path(type: "projects", sort: "top", page: params[:page]) and return
-          end
-          project_ids = all_projects.pluck(:id)
-          @pagy, paginated_ids = pagy_array(project_ids, limit: 24)
-          order_clause = ApplicationRecord.sanitize_sql_array([ "array_position(ARRAY[?], projects.id::int)", paginated_ids.map(&:to_i) ])
-          scope = Project.where(id: paginated_ids).includes(:demo_picture_attachment).preload(:latest_journal_entry)
-          scope = scope.where("projects.title ILIKE :q OR projects.description ILIKE :q", q: "%#{search_query}%") if search_query.present?
-          @projects = scope.order(Arel.sql(order_clause))
-          preload_project_metrics(@projects)
+        all_projects = current_user.recommended_projects.where(is_deleted: false).listed if current_user.present?
+        if all_projects.nil? || all_projects.count < 5
+          redirect_to explore_path(type: "projects", sort: "top", page: params[:page]) and return
         end
+        project_ids = all_projects.pluck(:id)
+        @pagy, paginated_ids = pagy_array(project_ids, limit: 24)
+        order_clause = ApplicationRecord.sanitize_sql_array([ "array_position(ARRAY[?], projects.id::int)", paginated_ids.map(&:to_i) ])
+        scope = Project.where(id: paginated_ids).includes(:demo_picture_attachment).preload(:latest_journal_entry)
+        scope = scope.where("projects.title ILIKE :q OR projects.description ILIKE :q", q: "%#{search_query}%") if search_query.present?
+        @projects = scope.order(Arel.sql(order_clause))
+        preload_project_metrics(@projects)
       elsif params[:sort] == "top"
         scope = Project.joins(:user).where(is_deleted: false).listed.includes(:demo_picture_attachment, :user).preload(:latest_journal_entry).order(views_count: :desc)
         scope = scope.where("projects.title ILIKE :q OR projects.description ILIKE :q", q: "%#{search_query}%") if search_query.present?
@@ -190,8 +116,6 @@ class ProjectsController < ApplicationController
     ahoy.track("project_view", project_id: @project.id, user_id: current_user&.id)
 
     if current_user.present?
-      GorseSyncViewJob.perform_later(current_user.id, @project.id, Time.current)
-
       begin
         UniqueProjectViewTracker.record(project_id: @project.id, user_id: current_user.id)
       rescue => e

@@ -249,10 +249,6 @@ class Project < ApplicationRecord
   after_update :dm_status!, if: -> { saved_change_to_review_status? }
   after_update :enqueue_ai_review, if: -> { saved_change_to_review_status? && (design_pending? || build_pending?) && Flipper.enabled?(:ai_reviewer) }
 
-  after_commit :sync_to_gorse, on: [ :create, :update ]
-  after_commit :delete_from_gorse, on: :destroy
-  after_commit :sync_journal_entries_to_gorse, if: -> { saved_change_to_is_deleted? }
-
   def self.parse_repo(repo)
     # Supports:
     # - Full URL (http/https): https://github.com/org/repo[.git][/...]
@@ -939,23 +935,6 @@ Any issues should go to @alexren."
     AirtableSync.upload_or_create!(
       "tblRH1aELwmy7rgEU", self, fields
     )
-  end
-
-  def sync_to_gorse
-    GorseSyncProjectJob.perform_later(id)
-  end
-
-  def delete_from_gorse
-    GorseService.delete_item(self)
-  rescue => e
-    Rails.logger.error("Failed to delete project #{id} from Gorse: #{e.message}")
-    Sentry.capture_exception(e)
-  end
-
-  def sync_journal_entries_to_gorse
-    journal_entries.find_each do |entry|
-      GorseSyncJournalEntryJob.perform_later(entry.id)
-    end
   end
 
   def last_review_entry_at

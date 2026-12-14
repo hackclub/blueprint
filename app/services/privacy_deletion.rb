@@ -68,7 +68,6 @@ class PrivacyDeletion
     entries = JournalEntry.where(user_id: user_ids).or(JournalEntry.where(project_id: project_ids))
     entry_ids = entries.ids
     @guild_signup_ids = GuildSignup.where(user_id: user_ids).ids
-    @gorse_item_ids = project_ids.map { |id| GorseService.project_item_id(id) } + entry_ids.map { |id| GorseService.entry_item_id(id) }
     @airtable_identifiers = (project_ids - kept_project_ids).map { |id| "Project##{id}" } + @guild_signup_ids.map { |id| "GuildSignup##{id}" }
 
     erase_uploads(project_ids, entry_ids)
@@ -227,8 +226,6 @@ class PrivacyDeletion
 
   def purge_external!
     @blobs.each(&:delete)
-    @users.each { |user| GorseService.delete_user(user) }
-    @gorse_item_ids.each { |item_id| GorseService.delete_item_by_id(item_id) }
     @guild_signup_ids.each { |id| AirtableSync.delete_record!(GuildSignup, id) }
   rescue StandardError
     raise ExternalFailure

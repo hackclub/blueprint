@@ -46,9 +46,6 @@ class JournalEntry < ApplicationRecord
   validates :summary, presence: true, length: { maximum: 60 }
 
   after_commit :sync_project_github_journal, on: %i[create update destroy]
-  after_commit :sync_project_to_gorse, on: %i[create update destroy]
-  after_commit :sync_entry_to_gorse, on: %i[create update]
-  after_commit :delete_entry_from_gorse, on: :destroy
   after_commit :notify_followers, on: :create
 
   def rendered_html
@@ -83,21 +80,6 @@ class JournalEntry < ApplicationRecord
     project&.sync_github_journal!
   rescue => e
     Rails.logger.error("Failed to enqueue GitHub journal sync for project #{project_id}: #{e.message}")
-    Sentry.capture_exception(e)
-  end
-
-  def sync_project_to_gorse
-    project&.sync_to_gorse
-  end
-
-  def sync_entry_to_gorse
-    GorseSyncJournalEntryJob.perform_later(id)
-  end
-
-  def delete_entry_from_gorse
-    GorseService.delete_item(self)
-  rescue => e
-    Rails.logger.error("Failed to delete journal entry #{id} from Gorse: #{e.message}")
     Sentry.capture_exception(e)
   end
 

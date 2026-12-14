@@ -104,8 +104,6 @@ class User < ApplicationRecord
   before_validation :normalize_email
   after_commit :advance_projects_after_idv!, on: :update, if: -> { previous_changes.key?("ysws_verified") && ysws_verified? }
   after_commit :reprocess_guild_signups, on: :update, if: -> { previous_changes.key?("slack_id") && slack_id.present? && previous_changes["slack_id"].first.blank? }
-  after_commit :sync_to_gorse, on: :create
-  after_commit :delete_from_gorse, on: :destroy
 
   has_paper_trail ignore: %i[hcb_access_token hcb_refresh_token hcb_token_expires_at identity_vault_refresh_token identity_vault_token_expires_at]
   has_recommended :projects
@@ -1109,17 +1107,6 @@ class User < ApplicationRecord
   end
 
   private
-
-  def sync_to_gorse
-    GorseSyncUserJob.perform_later(id)
-  end
-
-  def delete_from_gorse
-    GorseService.delete_user(self)
-  rescue => e
-    Rails.logger.error("Failed to delete user #{id} from Gorse: #{e.message}")
-    Sentry.capture_exception(e)
-  end
 
   def reprocess_guild_signups
     guild_signups.each do |signup|
