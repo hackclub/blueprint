@@ -25,6 +25,11 @@ production:
     queue: background
     schedule: every day at 4am
 
+  recommender:
+    class: RecommenderJob
+    queue: recommendation
+    schedule: every day at 3am
+
   uptime_ping:
     class: UptimePingJob
     queue: uptime

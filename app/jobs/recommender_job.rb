@@ -1,6 +1,10 @@
 class RecommenderJob < ApplicationJob
   queue_as :recommendation
 
+  ACTIVE_WINDOW = 90.days
+  RECS_PER_USER = 240
+  VIEW_EVENTS = [ "project_view", "journal_entry_view" ].freeze
+
   def perform
     journal_recommender = Disco::Recommender.new(top_items: true)
     project_recommender = Disco::Recommender.new(top_items: true)
@@ -47,19 +51,25 @@ class RecommenderJob < ApplicationJob
 
     pool = Concurrent::FixedThreadPool.new(10)
 
-    User.find_each do |user|
+    active_user_ids = Ahoy::Event.where(name: VIEW_EVENTS).where.not(user_id: nil)
+      .where("time > ?", ACTIVE_WINDOW.ago).distinct.pluck(:user_id)
+
+    User.where(id: active_user_ids).find_each do |user|
         # pool.post do
-        journal_recs = journal_recommender.user_recs(user.id, count: [ 1000, journal_entry_count ].min)
-        journal_recs = top_journal_recs if journal_recs.empty?
+        journal_recs = journal_recommender.user_recs(user.id, count: [ RECS_PER_USER, journal_entry_count ].min)
+        journal_recs = top_journal_recs.first(RECS_PER_USER) if journal_recs.empty?
         user.update_recommended_journal_entries(journal_recs)
 
-        project_recs = project_recommender.user_recs(user.id, count: [ 1000, project_count ].min)
-        project_recs = top_project_recs if project_recs.empty?
+        project_recs = project_recommender.user_recs(user.id, count: [ RECS_PER_USER, project_count ].min)
+        project_recs = top_project_recs.first(RECS_PER_USER) if project_recs.empty?
         user.update_recommended_projects(project_recs)
       # end
     end
 
     pool.shutdown
     pool.wait_for_termination
+
+    Disco::Recommendation.where(subject_type: "User", context: [ "projects", "journal_entries" ])
+      .where.not(subject_id: active_user_ids).delete_all
   end
 end
