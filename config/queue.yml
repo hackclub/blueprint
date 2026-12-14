@@ -3,19 +3,13 @@ default: &default
     - polling_interval: 1
       batch_size: 500
   workers:
-    - queues: [realtime, default]
+    - queues: [realtime, default, active_storage]
       threads: 4
-      processes: <%= ENV.fetch("JOB_CONCURRENCY", 2) %>
+      processes: <%= ENV.fetch("JOB_CONCURRENCY", 1) %>
       polling_interval: 0.1
-    - queues: [background, ahoy, uptime]
+    - queues: [background, ahoy, uptime, ai_reviewer]
       threads: 6
-      processes: <%= ENV.fetch("JOB_CONCURRENCY", 2) %>
-    - queues: [ai_reviewer]
-      threads: 6
-      processes: <%= ENV.fetch("JOB_CONCURRENCY", 2) %>
-    - queues: [active_storage]
-      threads: 2
-      processes: <%= ENV.fetch("JOB_CONCURRENCY", 2) %>
+      processes: <%= ENV.fetch("JOB_CONCURRENCY", 1) %>
 
 development:
   <<: *default
