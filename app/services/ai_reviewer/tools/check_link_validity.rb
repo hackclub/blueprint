@@ -3,7 +3,7 @@ module AiReviewer
     class CheckLinkValidity < RubyLLM::Tool
       description "Check if one or more URLs are valid (return HTTP 200). Use this to verify BOM purchase links are real. Does NOT return page content — only whether the link works. Batch up to 10 URLs in a single call."
 
-      params do
+      parameters do
         array :urls, description: "Array of URLs to check (max 10)" do
           string description: "URL to check"
         end

@@ -72,12 +72,12 @@ module AiReviewer
 
       chat = RubyLLM.chat(model: MODEL, provider: PROVIDER)
         .with_tools(*all_tools)
-        .on_end_message do |message|
+        .after_message do |message|
           # Accumulate tokens across all API round-trips (each turn re-sends full context)
           cumulative_input_tokens += message.input_tokens.to_i
           cumulative_output_tokens += message.output_tokens.to_i
         end
-        .on_tool_call do |tool_call|
+        .before_tool_call do |tool_call|
           check_cancelled!(ai_review)
           tool_call_count += 1
           current_n = tool_call_count
@@ -99,8 +99,10 @@ module AiReviewer
             ai_review.update_columns(steps: steps)
           end
         end
-        .on_tool_result do |result|
-          result_preview = (result.is_a?(RubyLLM::Content) ? result.text.to_s : result.to_s).truncate(500)
+        .after_tool_result do |result|
+          result_attachments = Array(result).grep(RubyLLM::Attachment)
+          result_text = result.is_a?(Array) ? result.grep(String).join("\n") : result.to_s
+          result_preview = result_text.truncate(500)
           submit_research&.record_tool_result(result_preview)
 
           step = {
@@ -110,9 +112,9 @@ module AiReviewer
             timestamp: Time.current.iso8601
           }
 
-          # Extract base64 thumbnails from Content results (GetImage, render tools)
-          if result.is_a?(RubyLLM::Content)
-            thumbnails = extract_thumbnails(result)
+          # Extract base64 thumbnails from attachment results (GetImage, render tools)
+          if result_attachments.any?
+            thumbnails = extract_thumbnails(result_attachments)
             step["images"] = thumbnails if thumbnails.present?
           end
 
@@ -501,10 +503,8 @@ module AiReviewer
       }
     end
 
-    def extract_thumbnails(content)
-      return [] unless content.respond_to?(:attachments) && content.attachments.present?
-
-      content.attachments.filter_map do |attachment|
+    def extract_thumbnails(attachments)
+      attachments.filter_map do |attachment|
         path = attachment.source.to_s
         next unless path.present? && File.exist?(path)
 

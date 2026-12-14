@@ -6,7 +6,7 @@ module AiReviewer
       ORACLE_MODEL = "anthropic/claude-3.5-haiku"
       ORACLE_TIMEOUT = 300
 
-      params do
+      parameters do
         string :question, description: "The specific question to ask, including all necessary context. The oracle cannot see the project — you must provide everything it needs."
       end
 

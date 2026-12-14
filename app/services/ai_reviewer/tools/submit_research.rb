@@ -6,7 +6,7 @@ module AiReviewer
       VALIDATOR_MODEL = "openai/gpt-5-nano"
       VALIDATOR_TIMEOUT = 120
 
-      params do
+      parameters do
         string :project_info, description: "A detailed list of everything you've learned about the project. Include: what the project is and its purpose, how it works, every key component and what it does, how they connect and communicate (voltages, protocols, pins), the build approach, and any concerns or red flags. Be specific — cite part numbers and file paths. This is not a summary — list out your findings."
       end
 

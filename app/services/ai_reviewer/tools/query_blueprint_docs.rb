@@ -7,7 +7,7 @@ module AiReviewer
 
       description "Search Blueprint's own documentation for submission requirements, shipping guidelines, parts sourcing advice, and project guidelines. Key docs: submission-guidelines.md (bare minimum requirements), shipping.md (shipping philosophy), parts-sourcing.md (sourcing tips), bom.md (BOM format), project-guidelines.md (project rules)."
 
-      params do
+      parameters do
         string :query, description: "What to search for in the Blueprint docs (e.g. 'submission requirements', 'shipping', 'parts sourcing', 'BOM format')"
       end
 

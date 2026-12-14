@@ -1,4 +1,5 @@
 # == Schema Information
+# Schema version: 20261013120605
 #
 # Table name: shop_orders
 #
@@ -16,7 +17,7 @@
 #  quantity                :integer
 #  rejected_at             :datetime
 #  rejection_reason        :string
-#  state                   :integer          default(0), not null
+#  state                   :integer          default("pending"), not null
 #  tracking_number         :string
 #  created_at              :datetime         not null
 #  updated_at              :datetime         not null

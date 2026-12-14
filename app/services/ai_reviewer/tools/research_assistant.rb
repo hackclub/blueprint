@@ -9,7 +9,7 @@ module AiReviewer
 
       description "Delegate web research to a research assistant ONLY when you genuinely need external information you don't already know. Good uses: looking up obscure component datasheets, verifying specific product listings (e.g. AliExpress links), checking compatibility between specific parts you're unfamiliar with. Do NOT use this for basic questions you can answer from your training knowledge (e.g. 'what is an ESP32', 'what voltage does USB-C provide', 'what is I2C'). The assistant will search and browse the web, then return a concise summary. Be specific about what you need."
 
-      params do
+      parameters do
         string :task, description: "What to research — be specific about what you need to know and why. Include URLs, part numbers, or search terms as needed."
       end
 
@@ -41,11 +41,11 @@ module AiReviewer
 
         chat = RubyLLM.chat(model: AGENT_MODEL, provider: AGENT_PROVIDER)
           .with_tools(web_search, web_fetch)
-          .on_end_message do |message|
+          .after_message do |message|
             @total_input_tokens += message.input_tokens.to_i
             @total_output_tokens += message.output_tokens.to_i
           end
-          .on_tool_call do |tool_call|
+          .before_tool_call do |tool_call|
             @nested_tool_count += 1
             nested_step = {
               type: "tool_call",
@@ -57,7 +57,7 @@ module AiReviewer
             @step_callback&.call(nested_step)
             Rails.logger.info("[AiReviewer] [project:#{@project.id}] ResearchAssistant > ##{@nested_tool_count} #{tool_call.name}(#{tool_call.arguments.to_json.truncate(200)})")
           end
-          .on_tool_result do |result|
+          .after_tool_result do |result|
             result_preview = result.to_s.truncate(500)
             nested_step = {
               type: "tool_result",

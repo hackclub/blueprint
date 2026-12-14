@@ -10,7 +10,7 @@ module AiReviewer
 
       description "Search Hack Club's official hardware documentation for reference information about project requirements, submission guidelines, and hardware best practices."
 
-      params do
+      parameters do
         string :query, description: "What to search for in the hardware docs (e.g. 'BOM requirements', 'PCB guidelines', 'submission checklist')"
       end
 

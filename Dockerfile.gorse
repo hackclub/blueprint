@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 # check=skip=SecretsUsedInArgOrEnv
 
-FROM alpine:latest AS envsubst
+FROM dhi.io/alpine-base:3.22-dev AS envsubst
 RUN apk add --no-cache gettext
 COPY config/gorse.toml /tmp/gorse.toml.template
 ARG GORSE_CACHE_STORE
@@ -12,7 +12,7 @@ ARG GORSE_API_KEY
 ARG GORSE_ADMIN_API_KEY
 RUN envsubst < /tmp/gorse.toml.template > /tmp/gorse.toml
 
-FROM alpine:latest
+FROM dhi.io/alpine-base:3.22-dev
 RUN apk add --no-cache ca-certificates curl
 WORKDIR /app
 COPY --from=zhenghaoz/gorse-in-one:0.4.16 /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/

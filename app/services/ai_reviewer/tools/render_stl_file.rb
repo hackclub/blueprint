@@ -7,7 +7,7 @@ module AiReviewer
 
       description "Render an STL file (.stl) from the repository as a 3D image. ONLY use this when no existing renders or screenshots of the 3D model are available in the repository — always check the README and image files first. This is an expensive operation."
 
-      params do
+      parameters do
         string :path, description: "Path to the STL file in the repository (e.g. 'cad/enclosure.stl')"
         string :camera_angle, description: "Camera angle: 'front', 'top', 'right', 'isometric' (default: 'isometric')", required: false
       end
@@ -119,9 +119,9 @@ module AiReviewer
           Rails.logger.info("[AiReviewer] [project:#{@project.id}] RenderStlFile: rendered #{path} (#{jpeg_data.bytesize} bytes)")
 
           @seen_resources&.add(key)
-          content = RubyLLM::Content.new(description, [ tempfile.path ])
-          content.instance_variable_set(:@_tempfiles, [ tempfile ])
-          content
+          attachment = RubyLLM::Attachment.new(tempfile.path)
+          attachment.instance_variable_set(:@_tempfile, tempfile)
+          [ description, attachment ]
         ensure
           browser.quit
           stl_file.close!

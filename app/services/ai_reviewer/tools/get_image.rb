@@ -7,7 +7,7 @@ module AiReviewer
 
       description "Download and return images from URLs for visual inspection. Use this to examine screenshots, renders, diagrams, or photos referenced in the project. Pass up to 5 URLs at once for batch processing."
 
-      params do
+      parameters do
         array :urls, description: "Array of image URLs to download and analyze (max 5)" do
           string description: "Image URL"
         end
@@ -50,13 +50,13 @@ module AiReviewer
         end
 
         description_text = descriptions.join("\n")
-        attachments = tempfiles.map(&:path)
 
         Rails.logger.info("[AiReviewer] [project:#{@project.id}] GetImage: returning #{tempfiles.length} images")
-        content = RubyLLM::Content.new(description_text, attachments)
-        # Keep tempfile references alive so GC doesn't delete them before RubyLLM reads the paths
-        content.instance_variable_set(:@_tempfiles, tempfiles)
-        content
+        # keep tempfiles referenced from the attachments so gc doesn't delete them before the request is sent
+        attachments = tempfiles.map do |tempfile|
+          RubyLLM::Attachment.new(tempfile.path).tap { |attachment| attachment.instance_variable_set(:@_tempfile, tempfile) }
+        end
+        [ description_text, *attachments ]
       end
 
       private

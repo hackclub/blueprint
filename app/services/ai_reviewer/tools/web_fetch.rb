@@ -3,7 +3,7 @@ module AiReviewer
     class WebFetch < RubyLLM::Tool
       description "Fetch and extract text content from URLs. Returns the main text content of web pages, stripping HTML. Useful for reading documentation, datasheets, or referenced pages. Pass multiple URLs to batch fetches in one call."
 
-      params do
+      parameters do
         array :urls, description: "Array of URLs to fetch content from (max 3 per call). Each URL counts toward the fetch limit." do
           string description: "URL to fetch"
         end

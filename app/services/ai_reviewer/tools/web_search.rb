@@ -3,7 +3,7 @@ module AiReviewer
     class WebSearch < RubyLLM::Tool
       description "Search the web for information. Use this to look up component datasheets, specs, compatibility info, documentation, or find reference materials. Pass multiple queries to batch searches in one call."
 
-      params do
+      parameters do
         array :queries, description: "Array of search queries (max 5 per call). Each query counts toward the search limit." do
           string description: "Search query"
         end

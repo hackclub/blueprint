@@ -8,7 +8,7 @@ module AiReviewer
 
       description "Render a KiCad schematic (.kicad_sch) file as an image for visual inspection. ONLY use this when no existing screenshots of the schematic are available in the repository — always check the README and image files first. This is an expensive operation."
 
-      params do
+      parameters do
         string :path, description: "Path to the .kicad_sch file in the repository (e.g. 'pcb/project.kicad_sch')"
       end
 
@@ -42,9 +42,9 @@ module AiReviewer
         Rails.logger.info("[AiReviewer] [project:#{@project.id}] ViewKicadSchematic: rendered #{path}")
 
         @seen_resources&.add(key)
-        content = RubyLLM::Content.new(description, [ result[:tempfile].path ])
-        content.instance_variable_set(:@_tempfiles, [ result[:tempfile] ])
-        content
+        attachment = RubyLLM::Attachment.new(result[:tempfile].path)
+        attachment.instance_variable_set(:@_tempfile, result[:tempfile])
+        [ description, attachment ]
       rescue StandardError => e
         Rails.logger.error("[AiReviewer] [project:#{@project.id}] ViewKicadSchematic error: #{e.message}")
         "Failed to render schematic #{path}."

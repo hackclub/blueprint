@@ -5,7 +5,7 @@ module AiReviewer
 
       description "Get the contents of a file from the GitHub repository. You can read the entire file or specify a line range. The file must exist in the repo tree (provided in the prompt)."
 
-      params do
+      parameters do
         string :path, description: "File path relative to repo root (e.g. 'README.md', 'firmware/main.c'). Must be a file from the repo tree."
         integer :start_line, description: "First line to return (1-indexed). Omit to read from the beginning.", required: false
         integer :end_line, description: "Last line to return (1-indexed). Omit to read to the end.", required: false
