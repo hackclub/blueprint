@@ -243,9 +243,7 @@ GEM
       railties (>= 7.0.0)
     i18n (1.15.2)
       concurrent-ruby (~> 1.0)
-    image_processing (1.14.0)
-      mini_magick (>= 4.9.5, < 6)
-      ruby-vips (>= 2.0.17, < 3)
+    image_processing (2.3.1)
     importmap-rails (2.2.3)
       actionpack (>= 6.0.0)
       activesupport (>= 6.0.0)
@@ -289,8 +287,6 @@ GEM
     marksmith (1.0.2)
       activesupport
     matrix (0.4.3)
-    mini_magick (5.4.1)
-      logger
     mini_mime (1.1.5)
     mini_portile2 (2.8.9)
     minitest (6.1.0)
@@ -498,9 +494,6 @@ GEM
       rubocop-rails (>= 2.30)
     ruby-progressbar (1.13.0)
     ruby-rc4 (0.1.5)
-    ruby-vips (2.3.0)
-      ffi (~> 1.12)
-      logger
     ruby_llm (2.2.3)
       base64
       faraday (>= 1.10.0, != 2.0.0)
@@ -642,7 +635,7 @@ DEPENDENCIES
   flipper-ui
   geocoder
   hotwire-livereload (~> 2.1)
-  image_processing (~> 1.2)
+  image_processing (~> 2.3)
   importmap-rails
   inline_svg
   jbuilder
