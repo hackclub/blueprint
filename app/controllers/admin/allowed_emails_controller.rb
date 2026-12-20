@@ -3,7 +3,7 @@ class Admin::AllowedEmailsController < Admin::ApplicationController
     @q = params[:q].to_s.strip
     scope = AllowedEmail.order(created_at: :desc)
     scope = scope.where("email ILIKE ?", "%#{@q}%") if @q.present?
-    @pagy, @allowed_emails = pagy(scope, items: 50)
+    @pagy, @allowed_emails = pagy(scope, limit: 50)
     @allowed_email = AllowedEmail.new
   end
 

@@ -18,7 +18,7 @@ class Admin::UsersController < Admin::ApplicationController
       )
     end
 
-    @pagy, @users = pagy(users, items: 20)
+    @pagy, @users = pagy(users, limit: 20)
   end
 
   def show

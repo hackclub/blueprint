@@ -5,7 +5,7 @@ gem "rails", "~> 8.1.3"
 # The modern asset pipeline for Rails [https://github.com/rails/propshaft]
 gem "propshaft"
 # Use the Puma web server [https://github.com/puma/puma]
-gem "puma", "~> 7.2"
+gem "puma", "~> 8.2"
 # Use JavaScript with ESM import maps [https://github.com/rails/importmap-rails]
 gem "importmap-rails"
 # Hotwire's SPA-like page accelerator [https://turbo.hotwired.dev]
@@ -36,14 +36,15 @@ gem "bootsnap", require: false
 gem "thruster", require: false
 
 # Use Active Storage variants [https://guides.rubyonrails.org/active_storage_overview.html#transforming-images]
-gem "image_processing", "~> 1.2"
+gem "image_processing", "~> 2.3"
+gem "ruby-vips"
 
 gem "aws-sdk-s3", require: false
 
 gem "tailwindcss-rails", "~> 4.4"
 
 # Redis for cache, queue, and Action Cable
-gem "redis", "~> 5.0"
+gem "redis", "~> 6.1"
 
 # PostgreSQL adapter for ActiveRecord
 gem "pg", "~> 1.6"
@@ -70,8 +71,7 @@ gem "sentry-rails"
 # PaperTrail for audit logging
 gem "paper_trail"
 
-# Pagy 43 is a full API rewrite; keep the 9.x API.
-gem "pagy", "~> 9.4"
+gem "pagy", "~> 43.8"
 
 # Flipper for feature flags
 gem "flipper"

@@ -3,7 +3,7 @@
         "explore-page-#{@pagy.next}",
         # autoscroll: true,
         loading: :lazy,
-        src: pagy_url_for(@pagy, @pagy.next),
+        src: @pagy.page_url(:next),
         target: "_top",
         class: "flex flex-col space-y-8"
       ) do %>

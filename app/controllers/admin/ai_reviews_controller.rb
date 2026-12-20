@@ -1,5 +1,5 @@
 class Admin::AiReviewsController < Admin::ApplicationController
-  include Pagy::Backend
+  include Pagy::Method
 
   skip_before_action :require_admin!
   before_action :require_reviewer_perms!
@@ -26,7 +26,7 @@ class Admin::AiReviewsController < Admin::ApplicationController
     end
 
     reviews = reviews.order(created_at: :desc)
-    @pagy, @ai_reviews = pagy(reviews, items: 25)
+    @pagy, @ai_reviews = pagy(reviews, limit: 25)
   end
 
   def show

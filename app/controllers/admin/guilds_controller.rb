@@ -15,7 +15,7 @@ class Admin::GuildsController < Admin::ApplicationController
       )
     end
 
-    @pagy, @guilds = pagy(guilds, items: 20)
+    @pagy, @guilds = pagy(guilds, limit: 20)
   end
 
   def show

@@ -38,7 +38,7 @@
       </div>
 
       <div>
-        <%== pagy_nav(@pagy) if @pagy.present? && @pagy.pages > 1 %>
+        <%== @pagy.series_nav if @pagy.present? && @pagy.pages > 1 %>
       </div>
     </div>
   </div>

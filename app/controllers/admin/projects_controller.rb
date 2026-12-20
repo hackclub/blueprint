@@ -17,7 +17,7 @@ class Admin::ProjectsController < Admin::ApplicationController
       )
     end
 
-    @pagy, @projects = pagy(projects, items: 20)
+    @pagy, @projects = pagy(projects, limit: 20)
   end
 
   def show

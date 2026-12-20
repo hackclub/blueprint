@@ -188,11 +188,11 @@
         @apply appearance-none outline-0 w-full py-2 px-6 pr-12;
     }
 
-    .pagy.nav {
+    .pagy.series-nav {
         @apply space-x-2;
     }
 
-    .pagy.nav .current {
+    .pagy.series-nav [aria-current] {
         @apply underline;
     }
 

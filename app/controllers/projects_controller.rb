@@ -22,16 +22,16 @@ class ProjectsController < ApplicationController
       if params[:sort] == "new"
         scope = JournalEntry.includes(project: :user).where(projects: { is_deleted: false, unlisted: false }).references(:projects).order(created_at: :desc)
         scope = scope.where("journal_entries.content ILIKE :q", q: "%#{search_query}%") if search_query.present?
-        @pagy, @journal_entries = pagy(scope, items: 20)
+        @pagy, @journal_entries = pagy(scope, limit: 20)
       elsif params[:sort] == "following"
         redirect_to explore_path(sort: "new", type: params[:type], q: params[:q], page: params[:page]) and return unless current_user
         followed_project_ids = current_user.followed_projects.pluck(:id)
         if followed_project_ids.empty?
-          @pagy, @journal_entries = pagy_array([], items: 20)
+          @pagy, @journal_entries = pagy([], limit: 20)
         else
           scope = JournalEntry.includes(project: :user).where(project_id: followed_project_ids).where(projects: { is_deleted: false, unlisted: false }).references(:projects).order(created_at: :desc)
           scope = scope.where("journal_entries.content ILIKE :q", q: "%#{search_query}%") if search_query.present?
-          @pagy, @journal_entries = pagy(scope, items: 20)
+          @pagy, @journal_entries = pagy(scope, limit: 20)
         end
       elsif params[:sort] == "you"
         all_entries = current_user.recommended_journal_entries if current_user.present?
@@ -39,7 +39,7 @@ class ProjectsController < ApplicationController
           redirect_to explore_path(sort: "top", page: params[:page], type: params[:type]) and return
         end
         entry_ids = all_entries.pluck(:id)
-        @pagy, paginated_ids = pagy_array(entry_ids, items: 20)
+        @pagy, paginated_ids = pagy(entry_ids, limit: 20)
         order_clause = ApplicationRecord.sanitize_sql_array([ "array_position(ARRAY[?], journal_entries.id::int)", paginated_ids.map(&:to_i) ])
         scope = JournalEntry.where(id: paginated_ids).includes(project: :user)
         scope = scope.where("journal_entries.content ILIKE :q", q: "%#{search_query}%") if search_query.present?
@@ -51,7 +51,7 @@ class ProjectsController < ApplicationController
           order_clause = ApplicationRecord.sanitize_sql_array([ "array_position(ARRAY[?], journal_entries.id::int)", entry_ids.map(&:to_i) ])
           all_entries = JournalEntry.where(id: entry_ids).includes(project: :user).where(projects: { is_deleted: false, unlisted: false }).references(:projects).order(Arel.sql(order_clause))
           all_entries = all_entries.where("journal_entries.content ILIKE :q", q: "%#{search_query}%") if search_query.present?
-          @pagy, @journal_entries = pagy_array(all_entries.to_a, items: 20)
+          @pagy, @journal_entries = pagy(all_entries.to_a, limit: 20)
         else
           redirect_to explore_path(sort: "new", type: "journals", page: params[:page]) and return
         end
@@ -68,7 +68,7 @@ class ProjectsController < ApplicationController
         redirect_to explore_path(sort: "new", type: params[:type], q: params[:q], page: params[:page]) and return unless current_user
         followed_project_ids = current_user.followed_projects.pluck(:id)
         if followed_project_ids.empty?
-          @pagy, @projects = pagy_array([], items: 24)
+          @pagy, @projects = pagy([], limit: 24)
         else
           scope = Project.joins(:user).where(id: followed_project_ids, is_deleted: false).listed.includes(:demo_picture_attachment, :user).preload(:latest_journal_entry).order(created_at: :desc)
           scope = scope.where("projects.title ILIKE :q OR projects.description ILIKE :q", q: "%#{search_query}%") if search_query.present?
@@ -81,7 +81,7 @@ class ProjectsController < ApplicationController
           redirect_to explore_path(type: "projects", sort: "top", page: params[:page]) and return
         end
         project_ids = all_projects.pluck(:id)
-        @pagy, paginated_ids = pagy_array(project_ids, limit: 24)
+        @pagy, paginated_ids = pagy(project_ids, limit: 24)
         order_clause = ApplicationRecord.sanitize_sql_array([ "array_position(ARRAY[?], projects.id::int)", paginated_ids.map(&:to_i) ])
         scope = Project.where(id: paginated_ids).includes(:demo_picture_attachment).preload(:latest_journal_entry)
         scope = scope.where("projects.title ILIKE :q OR projects.description ILIKE :q", q: "%#{search_query}%") if search_query.present?

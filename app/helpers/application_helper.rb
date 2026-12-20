@@ -1,6 +1,4 @@
 module ApplicationHelper
-  include Pagy::Frontend
-
   def admin_namespace?
     controller_path.start_with?("admin/")
   end
