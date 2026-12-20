@@ -21,7 +21,6 @@ class SlackCommandsController < ApplicationController
     /guild-close-signups
     /guild-reopen-signups
     /guild-sync-poc
-    /guild-sync
     /guild-spam
     /guild-audit
     /guild-verify
@@ -77,8 +76,6 @@ class SlackCommandsController < ApplicationController
       { response_type: "in_channel", text: guild_reopen_signups_message(params[:text]) }
     when "/guild-sync-poc"
       guild_sync_poc_async(params[:response_url])
-    when "/guild-sync"
-      guild_sync_airtable_async(params[:response_url])
 
     when "/guild-spam"
       { response_type: "ephemeral", text: guild_spam_message(params[:text]) }
@@ -335,9 +332,6 @@ class SlackCommandsController < ApplicationController
       result += " Guild is now active."
     end
 
-    # Defer Airtable sync and Slack topic update to background
-    AirtableSyncClassJob.perform_later("GuildSignup")
-    AirtableSyncClassJob.perform_later("Guild")
     Thread.new do
       guild.update_slack_topic
     rescue => e
@@ -436,9 +430,6 @@ class SlackCommandsController < ApplicationController
       results = user_inputs.map { |raw_input| remove_user_from_guild(raw_input, guild) }
     end
 
-    AirtableSyncClassJob.perform_later("GuildSignup")
-    AirtableSyncClassJob.perform_later("Guild")
-
     results.join("\n")
   end
 
@@ -458,9 +449,6 @@ class SlackCommandsController < ApplicationController
       rescue Slack::Web::Api::Errors::SlackError
       end
     end
-
-    AirtableSyncClassJob.perform_later("GuildSignup")
-    AirtableSyncClassJob.perform_later("Guild")
 
     "Removed #{user&.display_name || signup.name} (#{role}) from *#{guild.city}* (signup ##{signup_id})."
   end
@@ -622,7 +610,6 @@ class SlackCommandsController < ApplicationController
     end
 
     signup.update_column(:created_at, earliest.created_at - 1.second)
-    guild.sync_to_airtable
 
     "Set <@#{user.slack_id || user.email}> as POC for *#{guild.city}*."
   rescue => e
@@ -639,15 +626,6 @@ class SlackCommandsController < ApplicationController
     GuildArchiveClosedChannelsJob.perform_later(response_url)
 
     { response_type: "in_channel", text: "Archiving channels for #{guilds.count} closed guild(s)…" }
-  end
-
-  def guild_sync_airtable_async(response_url)
-    guild_count = Guild.count
-    signup_count = GuildSignup.count
-
-    GuildSyncAirtableJob.perform_later(response_url)
-
-    { response_type: "in_channel", text: "Syncing #{guild_count} guilds and #{signup_count} signups to Airtable…" }
   end
 
   def guild_close_signups_message(text)

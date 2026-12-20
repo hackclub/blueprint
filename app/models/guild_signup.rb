@@ -31,9 +31,6 @@ class GuildSignup < ApplicationRecord
 
   after_commit :enqueue_processing_job, on: :create
   after_commit :send_confirmation_email, on: :create
-  after_commit :sync_to_airtable, on: [ :create, :update ]
-  after_commit :delete_from_airtable, on: :destroy
-  after_commit :sync_guild_to_airtable, on: [ :create, :update ]
 
   validates :name, :email, :role, :country, presence: true
   validates :email, format: { with: URI::MailTo::EMAIL_REGEXP }, allow_blank: true
@@ -44,7 +41,6 @@ class GuildSignup < ApplicationRecord
   validate :one_organizer_signup_only, if: :organizer?
 
   after_destroy :update_guild_topic, if: :organizer?
-  after_destroy :sync_guild_to_airtable
   after_destroy :mark_guild_pending_if_no_organizer, if: :organizer?
 
   def one_organizer_signup_only
@@ -75,23 +71,6 @@ class GuildSignup < ApplicationRecord
     ENV["AIRTABLE_SIGNUPS_TABLE_ID"]
   end
 
-  def self.airtable_sync_field_mappings
-    {
-      "signup_id" => :id,
-      "guild_id" => :guild_id,
-      "Guilds" => ->(r) { airtable_id = r.guild&.airtable_record_id; airtable_id.present? ? [ airtable_id ] : [] },
-      "user_id" => :user_id,
-      "slack_id" => ->(r) { r.user&.slack_id },
-      "name" => :name,
-      "email" => :email,
-      "role" => :role,
-      "country" => :country,
-      "ideas" => :ideas,
-      "attendee_activities" => :attendee_activities,
-      "created_at" => ->(r) { r.created_at&.iso8601 }
-    }
-  end
-
   private
 
   def enqueue_processing_job
@@ -102,25 +81,8 @@ class GuildSignup < ApplicationRecord
     SendGuildEmailJob.perform_later(id)
   end
 
-  def sync_to_airtable
-    return if ENV["DISABLE_AIRTABLE_SYNC"].present?
-    AirtableSync.sync_records!(self.class, [ self ])
-  rescue
-  end
-
   def update_guild_topic
     guild.update_slack_topic if guild.present?
-  end
-
-  def sync_guild_to_airtable
-    return if ENV["DISABLE_AIRTABLE_SYNC"].present?
-    guild.sync_to_airtable if guild.present?
-  end
-
-  def delete_from_airtable
-    return if ENV["DISABLE_AIRTABLE_SYNC"].present?
-    AirtableSync.delete_record!(self.class, id)
-  rescue
   end
 
   def mark_guild_pending_if_no_organizer

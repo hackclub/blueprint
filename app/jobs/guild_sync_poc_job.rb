@@ -23,7 +23,6 @@ class GuildSyncPocJob < ApplicationJob
           birthdays_backfilled += 1 if backfill_birthday_from_idv(organizer_user)
         end
 
-        AirtableSync.sync_records!(Guild, [ guild ])
         synced += 1
       rescue
         failed += 1

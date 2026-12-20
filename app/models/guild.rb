@@ -49,7 +49,6 @@ class Guild < ApplicationRecord
 
   before_save :clear_needs_review_if_closed
   after_validation :geocode, if: ->(obj) { obj.city.present? && obj.city_changed? && obj.latitude.blank? }
-  after_commit :sync_to_airtable, on: [ :create, :update ] # not :delete to preserve history, we close guilds rather than deleting them from airtable
 
   def update_slack_topic
     return unless slack_channel_id.present?
@@ -72,42 +71,8 @@ class Guild < ApplicationRecord
     return 0 unless pending?
     (Time.current - created_at) / 1.day
   end
-  def self.airtable_sync_base_id
-    ENV["AIRTABLE_GUILDS_BASE_ID"]
-  end
-
-  def self.airtable_sync_table_id
-    ENV["AIRTABLE_GUILDS_TABLE_ID"]
-  end
-
-  def self.airtable_sync_field_mappings
-    {
-      "guild_id" => :id,
-      "name" => :name,
-      "city" => :city,
-      "country" => :country,
-      "status" => :status,
-      "slack_channel_id" => :slack_channel_id,
-      "needs_review" => :needs_review,
-      "created_at" => :created_at,
-      "poc_name" => ->(guild) { guild.guild_signups.where(role: :organizer).order(:created_at).first&.name },
-      "poc_email" => ->(guild) { guild.guild_signups.where(role: :organizer).order(:created_at).first&.email },
-      "poc_birthday" => ->(guild) { guild.guild_signups.where(role: :organizer).order(:created_at).first&.user&.birthday&.iso8601 }
-    }
-  end
-
   def clear_needs_review_if_closed
     self.needs_review = false if status_changed? && closed?
-  end
-
-  def sync_to_airtable
-    return if ENV["DISABLE_AIRTABLE_SYNC"].present?
-    AirtableSync.sync_records!(self.class, [ self ])
-  rescue
-  end
-
-  def airtable_record_id
-    AirtableSync.find_by(record_identifier: "Guild##{id}")&.airtable_id
   end
 
   GUILD_WEBSITES = {

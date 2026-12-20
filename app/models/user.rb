@@ -78,7 +78,6 @@ class User < ApplicationRecord
   has_many :guild_signups, dependent: :destroy
   has_many :guilds, through: :guild_signups
 
-  after_commit :sync_organizer_guilds_to_airtable, on: :update, if: :saved_change_to_birthday?
 
   has_many :ahoy_visits, class_name: "Ahoy::Visit"
   has_many :ahoy_events, class_name: "Ahoy::Event"
@@ -111,50 +110,6 @@ class User < ApplicationRecord
   has_paper_trail ignore: %i[hcb_access_token hcb_refresh_token hcb_token_expires_at identity_vault_refresh_token identity_vault_token_expires_at]
   has_recommended :projects
   has_recommended :journal_entries
-
-  def self.airtable_sync_table_id
-    "tblfvmJUeNMapzCBl"
-  end
-
-  def self.airtable_sync_sync_id
-    "6mGZYU5X"
-  end
-
-  def self.airtable_should_batch
-    true
-  end
-
-  def self.airtable_sync_field_mappings
-    {
-      "User ID" => :id,
-      "Slack ID" => :slack_id,
-      "GitHub Username" => :github_username,
-      "Email" => :email,
-      "Display Name" => lambda { |user| user.display_name },
-      "Is Banned" => :is_banned,
-      "Ban Type" => lambda { |user| user.is_banned? && user.ban_type.present? ? user.ban_type.humanize : nil },
-      "Birthday" => :birthday,
-      "Role" => lambda { |user|
-        roles = []
-        roles << "Admin" if user.admin?
-        roles << "Reviewer" if user.reviewer?
-        roles << "Fulfiller" if user.fulfiller?
-        roles << "Shopkeeper" if user.shopkeeper?
-        roles.any? ? roles : [ "User" ]
-      },
-      "Timezone" => :timezone_raw,
-      "Country" => lambda { |user| user.country },
-      "Last Active" => :last_active,
-      "YSWS Verified" => :ysws_verified,
-      "Created At" => :created_at,
-      "Updated At" => :updated_at,
-      "Github Linked" => lambda { |user| user.github_user? },
-      "Referrer ID" => :referrer_id,
-      "Referrer Email" => lambda { |user| user.referrer&.email },
-      "Loops - blueprintCreatedProjectAt" => lambda { |user| user.projects.order(:created_at).first&.created_at },
-      "Tickets" => lambda { |user| user.tickets }
-    }
-  end
 
   def self.exchange_slack_token(code, redirect_uri, referrer_id: nil)
     response = Faraday.post("https://slack.com/api/oauth.v2.access",
@@ -1115,15 +1070,6 @@ class User < ApplicationRecord
     guild_signups.each do |signup|
       GuildSlackInviteJob.perform_later(signup.id)
     end
-  end
-
-  def sync_organizer_guilds_to_airtable
-    return if ENV["DISABLE_AIRTABLE_SYNC"].present?
-
-    organizer_guilds = guilds.joins(:guild_signups).where(guild_signups: { role: :organizer, user_id: id })
-    AirtableSync.sync_records!(Guild, organizer_guilds.to_a) if organizer_guilds.any?
-  rescue => e
-    Rails.logger.error "Failed to sync organizer guilds for user #{id} to Airtable: #{e.message}"
   end
 
   def normalize_email

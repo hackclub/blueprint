@@ -52,7 +52,6 @@
 #  fk_rails_...  (user_id => users.id)
 #
 class Project < ApplicationRecord
-  include ActionView::Helpers::TextHelper
   include UploadsCloseWithProgram
 
   DESIGN_DEADLINE = Time.new(2026, 4, 1, 0, 53, 0, "-04:00").freeze
@@ -76,47 +75,6 @@ class Project < ApplicationRecord
   has_many :kudos, dependent: :destroy
   has_many :ai_reviews, dependent: :destroy
   has_many :packages, as: :trackable, dependent: :destroy
-
-  def self.airtable_sync_table_id
-    "tblwQanyNgONPvBdL"
-  end
-
-  def self.airtable_sync_sync_id
-    "clZF1lJC"
-  end
-
-  def self.airtable_should_batch
-    true
-  end
-
-  def self.airtable_batch_size
-    4000
-  end
-
-  def self.airtable_sync_field_mappings
-    {
-      "Project ID" => :id,
-      "Project Name" => :title,
-      "Demo Link" => :demo_link,
-      "Description" => :description,
-      "Funding Needed Cents" => :funding_needed_cents,
-      "Is Deleted" => :is_deleted,
-      "Needs Funding" => :needs_funding,
-      "Print Legion" => :print_legion,
-      "Repo Link" => :repo_link,
-      "Review Status" => :review_status,
-      "Tier" => :tier,
-      "Title" => :title,
-      "Views" => :views_count,
-      "YSWS" => :ysws,
-      "Created At" => :created_at,
-      "Updated At" => :updated_at,
-      "User ID" => :user_id,
-      "Needs Soldering Iron" => :needs_soldering_iron,
-      "Followers" => lambda { |project| project.followers.pluck(:id).join(",") },
-      "Country" => lambda { |project| project.user&.country }
-    }
-  end
 
   # Enums
   enum :project_type, {
@@ -245,7 +203,6 @@ class Project < ApplicationRecord
   after_update :invalidate_design_reviews_on_resubmit, if: -> { saved_change_to_review_status? && design_pending? }
   after_update :invalidate_build_reviews_on_resubmit, if: -> { saved_change_to_review_status? && build_pending? }
   after_update :approve_design!, if: -> { saved_change_to_review_status? && design_approved? }
-  after_update :approve_build!, if: -> { saved_change_to_review_status? && build_approved? }
   after_update :dm_status!, if: -> { saved_change_to_review_status? }
   after_update :enqueue_ai_review, if: -> { saved_change_to_review_status? && (design_pending? || build_pending?) && Flipper.enabled?(:ai_reviewer) }
 
@@ -825,118 +782,6 @@ class Project < ApplicationRecord
     SlackDmJob.perform_later(user.slack_id, msg)
   end
 
-  def upload_to_airtable!
-    begin
-      idv_data = user&.fetch_idv || {}
-    rescue StandardError => e
-      Rails.logger.tagged("Project##{id}Airtable") do
-        Rails.logger.error "Failed to fetch IDV data for user #{user&.id}: #{e.message}"
-      end
-      idv_data ||= {}
-    end
-    addresses = idv_data.dig(:identity, :addresses) || []
-    primary_address = addresses.find { |a| a[:primary] } || addresses.first || {}
-
-    # Get approved reviews
-    approved_design_reviews = design_reviews.where(result: "approved", invalidated: false, admin_review: true).order(created_at: :asc)
-    approved_build_reviews = build_reviews.where(result: "approved", invalidated: false, admin_review: true).order(created_at: :asc)
-
-    # Check if there's an hours override in any approved review
-    has_override = approved_design_reviews.any? { |r| r.hours_override.present? } ||
-                   approved_build_reviews.any? { |r| r.hours_override.present? }
-
-    # Calculate total hours from ALL journal entries (used for self-reported fallback)
-    total_hours_logged = journal_entries.sum(:duration_seconds) / 3600.0
-
-    # Hours reported to Airtable cover only the just-approved phase, not the
-    # cumulative project total. A build review's effective_hours is already
-    # scoped to the segment since the previous review (build or design), so we
-    # take the latest one. Design uploads happen before any build, so summing
-    # admin design reviews gives the design phase total.
-    hours_for_airtable = if approved_build_reviews.any?
-      approved_build_reviews.last.effective_hours
-    elsif approved_design_reviews.any?
-      approved_design_reviews.sum(&:effective_hours)
-    else
-      total_hours_logged
-    end
-
-    if ysws == "led"
-      self_reported_hours = total_hours_logged
-      reasoning = "This project followed the 555 LED blinker guide. This was a guide that we have used at workshops before and which took students new to hardware a minimum of 5 hours to complete. This project at least meets the standards of a project submitted at this event. - Clay"
-    elsif ysws == "hackpad"
-      self_reported_hours = (approved_design_reviews.any? && approved_build_reviews.empty? && approx_hour.present?) ? approx_hour.to_f : total_hours_logged
-      reasoning = "This is a hackpad submitted for Blueprint initially reviewed by a hack clubber and then given a final pass by either @CAN or @alexren before being submitted to unified.
-
-Hours are set to the author's self reported total if it is between 5-20 hours, as the median was 15 based on 400+ individual hackpads that were hand reviewed and verified.
-
-If it falls outside of that range, a further in-depth check is done by either @alexren or @CAN and then adjusted based on quality.
-
-Any issues should go to @alexren."
-    elsif ysws == "squeak"
-      self_reported_hours = total_hours_logged
-      reasoning = "This project followed the Squeak guide. This project at least meets the standards of a project submitted at this event."
-    else
-      self_reported_hours = total_hours_logged
-
-      reasoning = "This user logged #{total_hours_logged.round(1)} hours across #{pluralize(journal_entries.count, 'journal entry')}.\n\n\n"
-
-      approved_design_reviews.each do |review|
-        reasoning += "On #{review.created_at.strftime('%Y-%m-%d')}, #{review.admin_review ? 'Admin' : 'Reviewer'} #{review.reviewer.display_name} (#{review.reviewer.email}) decided \"#{review.result}\" with reason: #{review.reason.present? && !review.reason.empty? ? review.reason : 'no reason'}\n\n\n"
-      end
-
-      approved_build_reviews.each do |review|
-        reasoning += "On #{review.created_at.strftime('%Y-%m-%d')}, #{review.admin_review ? 'Admin' : 'Reviewer'} #{review.reviewer.display_name} (#{review.reviewer.email}) decided \"#{review.result}\" with reason: #{review.reason.present? && !review.reason.empty? ? review.reason : 'no reason'}\n\n\n"
-      end
-    end
-
-    # For grants, use design review override if present
-    grant = design_reviews.where.not(grant_override_cents: nil).where(invalidated: false, admin_review: true).order(created_at: :desc).first&.grant_override_cents || funding_needed_cents
-
-    fields = {
-      "Code URL" => repo_link,
-      "Playable URL" => demo_link || repo_link,
-      "First Name" => idv_data.dig(:identity, :first_name),
-      "Last Name" => idv_data.dig(:identity, :last_name),
-      "Email" => user&.email,
-      "Screenshot" => (display_banner ? [
-        {
-          "url" => Rails.application.routes.url_helpers.rails_blob_url(display_banner, host: ENV.fetch("APPLICATION_HOST")),
-          "filename" => display_banner.filename.to_s
-        }
-      ] : nil),
-      "Description" => description,
-      "Address (Line 1)" => primary_address.dig(:line_1),
-      "Address (Line 2)" => primary_address.dig(:line_2),
-      "City" => primary_address.dig(:city),
-      "State / Province" => primary_address.dig(:state),
-      "Country" => primary_address.dig(:country),
-      "ZIP / Postal Code" => primary_address.dig(:postal_code),
-      "Birthday" => idv_data.dig(:identity, :birthday),
-      "Optional - Override Hours Spent" => hours_for_airtable,
-      "Optional - Override Hours Spent Justification" => reasoning,
-      "Slack ID" => user&.slack_id,
-      "Project Name" => title,
-      "Requested Grant Amount" => grant ? (grant / 100.0) : nil,
-      "Grant Tier" => tier,
-      "Hours Self-Reported" => self_reported_hours,
-      "Checkout Screens" => (cart_screenshots.attached? ? cart_screenshots.map { |s|
-        {
-          "url" => Rails.application.routes.url_helpers.rails_blob_url(s, host: ENV.fetch("APPLICATION_HOST")),
-          "filename" => s.filename.to_s
-        }
-      } : nil),
-      "BP Project ID" => id,
-      "Review Type" => build_approved? ? "Build" : (design_approved? ? "Design" : nil),
-      "Tickets Awarded" => valid_build_reviews.where(admin_review: true).sum { |review| review.tickets_awarded },
-      "Phone Number" => idv_data.dig(:identity, :phone_number)
-    }
-
-    AirtableSync.upload_or_create!(
-      "tblRH1aELwmy7rgEU", self, fields
-    )
-  end
-
   def last_review_entry_at
     last_build_entry_at = build_reviews
       .where(result: :approved, invalidated: false, admin_review: true)
@@ -1076,16 +921,6 @@ Any issues should go to @alexren."
       approved_tier: admin_review&.tier_override || tier,
       approved_funding_cents: admin_review&.grant_override_cents || funding_needed_cents
     )
-
-    return if Rails.env.development? || Rails.env.test?
-
-    # Off-load the blocking Airtable/IDV upload so it can't time out the request.
-    ProjectAirtableUploadJob.perform_later(id)
-  end
-
-  def approve_build!
-    # Upload build review data to Airtable (off the request path — see job).
-    ProjectAirtableUploadJob.perform_later(id)
   end
 
   def notify_slack_on_submission!
