@@ -16,7 +16,7 @@ WORKDIR /rails
 
 # Install base packages (including Chromium for PDF generation)
 RUN apt-get update -qq && \
-    apt-get install --no-install-recommends -y curl libjemalloc2 libvips \
+    apt-get install --no-install-recommends -y curl libjemalloc2 libvips tzdata-legacy \
     chromium chromium-sandbox fonts-liberation fonts-noto-color-emoji \
     libegl1 libgles2 libgbm1 && \
     rm -rf /var/lib/apt/lists /var/cache/apt/archives
