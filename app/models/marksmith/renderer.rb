@@ -41,12 +41,18 @@ module Marksmith
 
     def preprocess_callouts(text)
       return text unless text.include?("<aside")
-      text.gsub(%r{<aside(\s[^>]*)?>(.*?)</aside>}m) do
-        attrs = Regexp.last_match(1).to_s
-        inner_md = Regexp.last_match(2).to_s.strip
-        inner_html = markdown.render(inner_md)
-        "<aside#{attrs}>#{inner_html}</aside>"
+
+      output = +""
+      cursor = 0
+      while (open = text.index(/<aside(?=[\s>])/, cursor)) &&
+            (tag_end = text.index(">", open)) &&
+            (close = text.index("</aside>", tag_end))
+        attrs = text[(open + 6)...tag_end]
+        inner_html = markdown.render(text[(tag_end + 1)...close].strip)
+        output << text[cursor...open] << "<aside#{attrs}>#{inner_html}</aside>"
+        cursor = close + 8
       end
+      output << text[cursor..]
     end
 
     class LinkRenderer < Redcarpet::Render::HTML
