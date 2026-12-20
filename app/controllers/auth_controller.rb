@@ -312,7 +312,7 @@ class AuthController < ApplicationController
           attrs[:birthday] = parsed if parsed <= Date.current && parsed > 120.years.ago.to_date
         rescue ArgumentError
           Rails.logger.tagged("Authentication") do
-            Rails.logger.warn({ event: "invalid_idv_birthday", value: identity[:birthday] }.to_json)
+            Rails.logger.warn({ event: "invalid_idv_birthday", user_id: user.id }.to_json)
           end
         end
       end

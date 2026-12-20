@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_10_13_120605) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_20_160858) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -715,7 +715,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_10_13_120605) do
     t.text "internal_notes"
     t.boolean "free_stickers_claimed", default: false, null: false
     t.integer "ban_type"
-    t.date "birthday"
+    t.text "birthday"
     t.boolean "is_pro", default: false
     t.boolean "admin", default: false, null: false
     t.boolean "reviewer", default: false, null: false

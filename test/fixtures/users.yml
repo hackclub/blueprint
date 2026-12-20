@@ -8,7 +8,7 @@
 #  admin                           :boolean          default(FALSE), not null
 #  avatar                          :string
 #  ban_type                        :integer
-#  birthday                        :date
+#  birthday                        :text
 #  bypass_submission_lock          :boolean          default(FALSE), not null
 #  email                           :string           not null
 #  first_synced_to_airtable        :boolean          default(FALSE), not null

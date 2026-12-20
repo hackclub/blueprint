@@ -6,7 +6,7 @@
 #  admin                           :boolean          default(FALSE), not null
 #  avatar                          :string
 #  ban_type                        :integer
-#  birthday                        :date
+#  birthday                        :text
 #  bypass_submission_lock          :boolean          default(FALSE), not null
 #  email                           :string           not null
 #  first_synced_to_airtable        :boolean          default(FALSE), not null
@@ -57,6 +57,9 @@ class User < ApplicationRecord
 
   encrypts :hcb_access_token
   encrypts :hcb_refresh_token
+
+  attribute :birthday, :date
+  encrypts :birthday
 
   has_many :projects
   has_many :journal_entries
@@ -982,7 +985,7 @@ class User < ApplicationRecord
         parsed = Date.iso8601(idv_data.dig(:identity, :birthday).to_s)
         attrs[:birthday] = parsed if parsed <= Date.current && parsed > 120.years.ago.to_date
       rescue ArgumentError
-        Rails.logger.warn({ event: "invalid_idv_birthday", value: idv_data.dig(:identity, :birthday) }.to_json)
+        Rails.logger.warn({ event: "invalid_idv_birthday", user_id: id }.to_json)
       end
     end
 
