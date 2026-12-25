@@ -53,7 +53,7 @@ gem "pg", "~> 1.6"
 gem "marksmith"
 
 # HTTP client
-gem "faraday", "~> 2.14", ">= 2.14.3"
+gem "faraday", "~> 2.17"
 
 # Slack client
 gem "slack-ruby-client", "~> 3.0"
