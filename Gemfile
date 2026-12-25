@@ -41,7 +41,7 @@ gem "ruby-vips", require: false
 
 gem "aws-sdk-s3", require: false
 
-gem "tailwindcss-rails", "~> 4.4"
+gem "tailwindcss-rails", "~> 4.7"
 
 # Redis for cache, queue, and Action Cable
 gem "redis", "~> 6.1"
