@@ -184,7 +184,7 @@ GEM
     erubi (1.13.1)
     et-orbi (1.4.2)
       tzinfo
-    faraday (2.16.0)
+    faraday (2.17.0)
       faraday-net_http (>= 2.0, < 3.6)
       json
       logger
@@ -261,7 +261,7 @@ GEM
       actionview (>= 7.0.0)
       activesupport (>= 7.0.0)
     jmespath (1.7.0)
-    json (3.3.1)
+    json (3.3.2)
     jwt (3.5.0)
       base64
     language_server-protocol (3.17.0.6)
@@ -637,7 +637,7 @@ DEPENDENCIES
   disco
   dotenv-rails
   erb_lint
-  faraday (~> 2.14, >= 2.14.3)
+  faraday (~> 2.17)
   ferrum_pdf
   flipper
   flipper-active_record
