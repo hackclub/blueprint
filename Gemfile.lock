@@ -261,7 +261,7 @@ GEM
       actionview (>= 7.0.0)
       activesupport (>= 7.0.0)
     jmespath (1.7.0)
-    json (3.3.1)
+    json (3.3.2)
     jwt (3.5.0)
       base64
     language_server-protocol (3.17.0.6)
@@ -336,7 +336,7 @@ GEM
       racc (~> 1.4)
     numo-narray-alt (0.12.1)
     ostruct (0.6.3)
-    pagy (43.8.11)
+    pagy (43.8.15)
       json
       uri
       yaml
